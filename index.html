@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>העתקת וורטים — vortimblog</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #f2f2f2;
+         font-family: "Segoe UI", "Noto Sans Hebrew", Arial, sans-serif;
+         font-size: 18px; line-height: 1.7; }
+  a { color: #9ecbff; }
+  .layout { display: flex; gap: 2rem; max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  aside { flex: 0 0 300px; }
+  aside h2 { font-size: 1.1rem; margin: 0 0 1rem; text-align: center; }
+  aside ul { list-style: none; margin: 0; padding: 0; }
+  aside li { display: flex; align-items: baseline; gap: .5rem; padding: .45rem 0;
+             border-bottom: 1px solid #333; }
+  aside li a.title { flex: 1; text-decoration: none; color: #f2f2f2; }
+  aside li a.title:hover { color: #9ecbff; }
+  aside li.current a.title { font-weight: bold; color: #9ecbff; }
+  a.copy-link, button.copy-btn {
+    background: #1c1c1c; color: #f2f2f2; border: 1px solid #555;
+    border-radius: 8px; padding: .15rem .7rem; font-size: .95rem;
+    cursor: pointer; text-decoration: none; white-space: nowrap; font-family: inherit; }
+  a.copy-link:hover, button.copy-btn:hover { background: #2c2c2c; }
+  main { flex: 1; min-width: 0; }
+  main h1 { text-align: center; font-size: 1.8rem; margin: .2rem 0 1.2rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: center; margin-bottom: 1.4rem; }
+  button.copy-btn { padding: .55rem 1.2rem; font-size: 1.05rem; }
+  button.copy-btn.done { border-color: #4caf50; color: #a5d6a7; }
+  hr { border: none; border-top: 1px solid #444; margin: 1.4rem 0; }
+  .orig { font-size: .95rem; word-break: break-all; }
+  .content p { margin: 0 0 1.2em; }
+  #status { text-align: center; color: #bbb; }
+  @media (max-width: 800px) {
+    .layout { flex-direction: column-reverse; }
+    aside { flex: none; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <h2>כל הוורטים</h2>
+    <ul id="list"></ul>
+  </aside>
+  <main>
+    <p id="status">טוען…</p>
+    <div id="vort" hidden>
+      <h1 id="title"></h1>
+      <div class="buttons">
+        <button class="copy-btn" data-mode="1">העתק וורט</button>
+        <button class="copy-btn" data-mode="2">העתק עם קישור</button>
+        <button class="copy-btn" data-mode="3">העתק עם קישור ותגיות</button>
+      </div>
+      <hr>
+      <p class="orig">הקישור המקורי: <a id="orig" href="#"></a></p>
+      <div class="content" id="content"></div>
+    </div>
+  </main>
+</div>
+<script>
+const API = "https://public-api.wordpress.com/rest/v1.1/sites/vortimblog.wordpress.com/posts/?number=100&fields=slug,title,URL,tags,content";
+let posts = [], current = null;
+
+function decodeText(html) {
+  const t = document.createElement("textarea");
+  t.innerHTML = html;
+  return t.value.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+}
+function bodyText(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  const paras = [...div.querySelectorAll("p")].map(p => decodeText(p.innerHTML.replace(/<br\s*\/?>/gi, "\n")).trim()).filter(Boolean);
+  return paras.length ? paras.join("\n\n") : decodeText(div.textContent).trim();
+}
+function copyText(mode) {
+  const title = decodeText(current.title);
+  const body = bodyText(current.content);
+  const base = "*" + title + "*\n\n" + body;
+  if (mode === "1") return base;
+  let text = current.URL + "\n" + base;
+  if (mode === "3") {
+    const tags = Object.keys(current.tags || {});
+    if (tags.length) text += "\n\n" + tags.map(t => "#" + t.replace(/\s+/g, "_")).join(" ");
+  }
+  return text;
+}
+async function doCopy(mode, btn) {
+  const text = copyText(mode);
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  const old = btn.textContent;
+  btn.textContent = "הועתק ✓"; btn.classList.add("done");
+  setTimeout(() => { btn.textContent = old; btn.classList.remove("done"); }, 2000);
+}
+function render() {
+  const slug = new URLSearchParams(location.search).get("v");
+  current = posts.find(p => decodeURIComponent(p.slug) === slug) || posts[0];
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  for (const p of posts) {
+    const li = document.createElement("li");
+    if (p === current) li.className = "current";
+    const a = document.createElement("a");
+    a.className = "title"; a.href = p.URL; a.textContent = decodeText(p.title);
+    const c = document.createElement("a");
+    c.className = "copy-link"; c.textContent = "העתק";
+    c.href = "?v=" + encodeURIComponent(decodeURIComponent(p.slug));
+    li.append(a, c);
+    list.appendChild(li);
+  }
+  document.getElementById("title").textContent = decodeText(current.title);
+  document.title = decodeText(current.title) + " — העתקת וורט";
+  const orig = document.getElementById("orig");
+  orig.href = current.URL; orig.textContent = current.URL;
+  const content = document.getElementById("content");
+  content.innerHTML = "";
+  for (const para of bodyText(current.content).split("\n\n")) {
+    const p = document.createElement("p");
+    p.textContent = para;
+    content.appendChild(p);
+  }
+  document.getElementById("status").hidden = true;
+  document.getElementById("vort").hidden = false;
+}
+document.querySelectorAll("button.copy-btn").forEach(btn =>
+  btn.addEventListener("click", () => doCopy(btn.dataset.mode, btn)));
+fetch(API).then(r => r.json()).then(data => {
+  posts = data.posts || [];
+  if (!posts.length) throw new Error("empty");
+  render();
+}).catch(() => {
+  document.getElementById("status").textContent = "לא הצלחתי לטעון את הוורטים מהבלוג. נסה לרענן.";
+});
+</script>
+</body>
+</html>
