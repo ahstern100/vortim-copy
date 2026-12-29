@@ -72,7 +72,7 @@ function decodeText(html) {
 function bodyText(html) {
   const div = document.createElement("div");
   div.innerHTML = html;
-  const paras = [...div.querySelectorAll("p")].map(p => decodeText(p.innerHTML.replace(/<br\s*\/?>/gi, "\n")).trim()).filter(Boolean);
+  const paras = [...div.querySelectorAll("p")].map(p => decodeText(p.innerHTML.replace(/<br\s*\/?>/gi, "\n")).trim()).filter(p => p && p !== "העתק");
   return paras.length ? paras.join("\n\n") : decodeText(div.textContent).trim();
 }
 function copyText(mode) {
